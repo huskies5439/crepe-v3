@@ -7,16 +7,26 @@ package first.robot.mechanisms;
 import com.revrobotics.spark.SparkClosedLoopController;
 import com.revrobotics.spark.SparkFlex;
 import com.revrobotics.spark.SparkMax;
+
+import first.robot.ConfigsMaxSwerve;
+
 import com.revrobotics.PersistMode;
 import com.revrobotics.ResetMode;
+import com.revrobotics.spark.SparkLowLevel.ControlType;
 import com.revrobotics.spark.SparkLowLevel.MotorType;
+
+import org.wpilib.hardware.bus.CANPort;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.kinematics.SwerveModulePosition;
+import org.wpilib.math.kinematics.SwerveModuleVelocity;
+
 import com.revrobotics.AbsoluteEncoder;
 import com.revrobotics.RelativeEncoder;
 
 /// ////Librairie de REV.
 public class MAXSwerveModule {
 
-    private final SparkFlex m_drivingSpark;
+    private final SparkMax m_drivingSpark;
     private final SparkMax m_turningSpark;
 
     private final RelativeEncoder m_drivingEncoder;
@@ -26,7 +36,7 @@ public class MAXSwerveModule {
     private final SparkClosedLoopController m_turningClosedLoopController;
 
     private double m_chassisAngularOffset = 0;
-    private SwerveModuleState m_desiredState = new SwerveModuleState(0.0, new Rotation2d());
+    private SwerveModuleVelocity m_desiredVelocity = new SwerveModuleVelocity(0.0, new Rotation2d());
 
     /**
      * Constructs a MAXSwerveModule and configures the driving and turning motor,
@@ -34,10 +44,10 @@ public class MAXSwerveModule {
      * MAXSwerve Module built with NEOs, SPARKS MAX, and a Through Bore
      * Encoder.
      */
-    public MAXSwerveModule(int drivingCANId, int turningCANId, double chassisAngularOffset) {
+    public MAXSwerveModule(CANPort busCANId, int drivingCANId, int turningCANId, double chassisAngularOffset) {
 
-        m_drivingSpark = new SparkFlex(drivingCANId, MotorType.kBrushless);
-        m_turningSpark = new SparkMax(turningCANId, MotorType.kBrushless);
+        m_drivingSpark = new SparkMax(busCANId, drivingCANId, MotorType.kBrushless);
+        m_turningSpark = new SparkMax(busCANId, turningCANId, MotorType.kBrushless);
 
         m_drivingEncoder = m_drivingSpark.getEncoder();
         m_turningEncoder = m_turningSpark.getAbsoluteEncoder();
@@ -49,17 +59,24 @@ public class MAXSwerveModule {
         // applying the configuration to bring the SPARK to a known good state. Persist
         // the settings to the SPARK to avoid losing them on a power cycle.
         m_drivingSpark.configure(
-            ConfigsMaxSwerve.MAXSwerveModule.drivingConfig,
-            ResetMode.kResetSafeParameters,
-            PersistMode.kPersistParameters);
+                ConfigsMaxSwerve.MAXSwerveModule.drivingConfig,
+                ResetMode.kResetSafeParameters,
+                PersistMode.kPersistParameters);
         m_turningSpark.configure(
-            ConfigsMaxSwerve.MAXSwerveModule.turningConfig,
-            ResetMode.kResetSafeParameters,
-            PersistMode.kPersistParameters);
+                ConfigsMaxSwerve.MAXSwerveModule.turningConfig,
+                ResetMode.kResetSafeParameters,
+                PersistMode.kPersistParameters);
 
         m_chassisAngularOffset = Math.toRadians(chassisAngularOffset);
-        m_desiredState.angle = new Rotation2d(m_turningEncoder.getPosition());
+        m_desiredVelocity.angle = Rotation2d.fromRadians(getTurningAngle());
         m_drivingEncoder.setPosition(0);
+    }
+
+    /**
+     * Returns the turning encoder angle in radians, without the chassis offset.
+     */
+    private double getTurningAngle() {
+        return m_turningEncoder.getPosition().get() * ModuleConstants.kTurningEncoderPositionFactor;
     }
 
     /**
@@ -71,8 +88,8 @@ public class MAXSwerveModule {
         // Apply chassis angular offset to the encoder position to get the position
         // relative to the chassis.
         return new SwerveModuleState(
-            m_drivingEncoder.getVelocity(),
-                                     new Rotation2d(m_turningEncoder.getPosition() - m_chassisAngularOffset));
+                m_drivingEncoder.getVelocity(),
+                new Rotation2d(m_turningEncoder.getPosition() - m_chassisAngularOffset));
     }
 
     /**
@@ -84,8 +101,8 @@ public class MAXSwerveModule {
         // Apply chassis angular offset to the encoder position to get the position
         // relative to the chassis.
         return new SwerveModulePosition(
-            m_drivingEncoder.getPosition(),
-                                        new Rotation2d(m_turningEncoder.getPosition() - m_chassisAngularOffset));
+                m_drivingEncoder.getPosition(),
+                new Rotation2d(m_turningEncoder.getPosition() - m_chassisAngularOffset));
     }
 
     /**

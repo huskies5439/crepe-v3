@@ -5,21 +5,14 @@ import org.wpilib.math.util.Units;
 import com.revrobotics.spark.FeedbackSensor;
 import com.revrobotics.spark.config.SparkBaseConfig.IdleMode;
 
+import first.robot.constants.ModuleConstants;
+
 import com.revrobotics.spark.config.AbsoluteEncoderConfig;
 import com.revrobotics.spark.config.SparkMaxConfig;
 
 public final class ConfigsMaxSwerve {
 
-    // Constantes de conversion d'encodeur du moteur de puissance ("driving").
-    private static final double freeSpeedMoteur = 6784.0 / 60; // Free speed Vortex = 6784 RPM. On converti en RPS
 
-    private static final double circonferenceRoue = Units.inchesToMeters(3) * Math.PI;// roue de 3 pouces
-
-    // 45 teeth on the wheel's bevel gear, 22 teeth on the first-stage spur gear, 15
-    // teeth on the bevel pinion
-    private static final double rapportTransmission = (45.0 * 22) / (14 * 15);// pinion choisi 14 dents (high)
-    private static final double freeSpeedRoue = (freeSpeedMoteur * circonferenceRoue) / rapportTransmission;
-    private static final double conversionEncodeur = circonferenceRoue / rapportTransmission;
 
     public static final class MAXSwerveModule {
 
@@ -36,7 +29,7 @@ public final class ConfigsMaxSwerve {
             //                      .velocityConversionFactor(conversionEncodeur / 60.0); // meters per second
             drivingConfig.closedLoop.feedbackSensor(FeedbackSensor.kPrimaryEncoder)
                                     // These are example gains you may need to them for your own robot!
-                                    .pid(0.04, 0, 0).outputRange(-1, 1).feedForward.kV(12.0 / freeSpeedRoue);
+                                    .pid(0.04, 0, 0).outputRange(-1, 1).feedForward.kV(12.0 / ModuleConstants.freeSpeedRoue);
 
             turningConfig.idleMode(IdleMode.kBrake).smartCurrentLimit(20);
             turningConfig.absoluteEncoder
